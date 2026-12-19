@@ -1,0 +1,41 @@
+# Lints and packages the extension on every push and pull request.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Windows: the package bundles koffi's win32-x64 native binary, which npm only installs on Windows.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm run package
+
+      - name: Check the package loads
+        run: |
+          $vsix = Get-ChildItem *.vsix | Select-Object -First 1
+          Expand-Archive $vsix.FullName -DestinationPath $env:RUNNER_TEMP/vsix
+          Push-Location $env:RUNNER_TEMP/vsix/extension
+          node -e "require('./src/ffi').load('user32.dll'); for (const m of ['hotkey','recorder','engine','keyboard','link']) require('./src/' + m); console.log('ok')"
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location

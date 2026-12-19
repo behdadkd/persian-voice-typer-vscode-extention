@@ -1,0 +1,237 @@
+{
+  "name": "persian-voice-typer",
+  "displayName": "Persian Voice Typer",
+  "description": "Persian (Farsi) voice typing for VS Code. Hold Right Ctrl and speak; text is typed where your cursor is, including Copilot Chat. Runs locally on your GPU, nothing leaves your computer.",
+  "version": "1.0.0",
+  "publisher": "behdadkd",
+  "preview": true,
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#18284C",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/behdadkd/persian-voice-typer-vscode-extention.git"
+  },
+  "bugs": {
+    "url": "https://github.com/behdadkd/persian-voice-typer-vscode-extention/issues"
+  },
+  "homepage": "https://github.com/behdadkd/persian-voice-typer-vscode-extention#readme",
+  "keywords": [
+    "persian",
+    "farsi",
+    "voice",
+    "dictation",
+    "speech to text",
+    "whisper",
+    "فارسی",
+    "تایپ صوتی"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other",
+    "Education"
+  ],
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "voicetyper.toggle",
+        "title": "Start/Stop Dictation",
+        "category": "Persian Voice Typer",
+        "icon": "$(mic)"
+      },
+      {
+        "command": "voicetyper.selectModel",
+        "title": "Select Model",
+        "category": "Persian Voice Typer"
+      },
+      {
+        "command": "voicetyper.manageModels",
+        "title": "Delete Downloaded Model",
+        "category": "Persian Voice Typer"
+      },
+      {
+        "command": "voicetyper.openPanel",
+        "title": "Open Panel",
+        "category": "Persian Voice Typer"
+      },
+      {
+        "command": "voicetyper.activate",
+        "title": "Activate",
+        "category": "Persian Voice Typer",
+        "icon": "$(debug-start)"
+      },
+      {
+        "command": "voicetyper.deactivate",
+        "title": "Deactivate",
+        "category": "Persian Voice Typer",
+        "icon": "$(debug-stop)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "voicetyper.toggle",
+        "key": "ctrl+alt+v"
+      }
+    ],
+    "configuration": {
+      "title": "Persian Voice Typer",
+      "properties": {
+        "voicetyper.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Turn Persian Voice Typer on or off. When off, the hotkey does nothing and the model is unloaded from memory."
+        },
+        "voicetyper.hotkey": {
+          "type": "string",
+          "default": "rightCtrl",
+          "enum": [
+            "rightCtrl",
+            "rightAlt",
+            "rightShift",
+            "menu",
+            "scrollLock",
+            "pause",
+            "insert",
+            "none"
+          ],
+          "enumItemLabels": [
+            "Right Ctrl",
+            "Right Alt",
+            "Right Shift",
+            "Menu key",
+            "Scroll Lock",
+            "Pause",
+            "Insert",
+            "None"
+          ],
+          "enumDescriptions": [
+            "Right Ctrl (default). Right Ctrl+C and other shortcuts keep working.",
+            "Right Alt. On some layouts this is AltGr.",
+            "Right Shift.",
+            "The Menu / context-menu key.",
+            "Scroll Lock.",
+            "Pause / Break.",
+            "Insert.",
+            "No single-key hotkey; use Ctrl+Alt+V or the panel."
+          ],
+          "markdownDescription": "Hold this key, speak, and release to type where your cursor is. Pressing it together with another key (e.g. `Right Ctrl+C`) is ignored, so normal shortcuts keep working. `Ctrl+Alt+V` also works and can be changed in **Keyboard Shortcuts**."
+        },
+        "voicetyper.streaming": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Type the words while you speak instead of after you stop. Needs a GPU; on a CPU each pass takes several seconds."
+        },
+        "voicetyper.model": {
+          "type": "string",
+          "default": "q4_k_m",
+          "enum": [
+            "q4_k_m",
+            "q5_k_m",
+            "q6_k",
+            "q8_0",
+            "f16",
+            "ggml"
+          ],
+          "enumDescriptions": [
+            "Q4_K_M, 536 MB. Smallest; recommended.",
+            "Q5_K_M, 620 MB.",
+            "Q6_K, 693 MB.",
+            "Q8_0, 886 MB.",
+            "F16, 1.6 GB. Full precision.",
+            "GGML F16, 1.6 GB. The whisper.cpp format of the same model."
+          ],
+          "markdownDescription": "Speech model. Downloaded on first use. Use **Persian Voice Typer: Select Model** to see sizes and accuracy."
+        },
+        "voicetyper.device": {
+          "type": "string",
+          "default": "auto",
+          "markdownDescription": "Where the model runs. `auto` uses the best GPU and falls back to the CPU; `cpu` forces the CPU. A specific GPU can be chosen in the **Persian Voice Typer** panel (stored as its device UUID)."
+        },
+        "voicetyper.cpuThreads": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 256,
+          "markdownDescription": "CPU threads used when the model runs on the CPU. `0` = automatic, `1` = single core. More threads are faster up to about the number of physical cores."
+        },
+        "voicetyper.language": {
+          "type": "string",
+          "default": "fa",
+          "description": "Language code passed to the model. Leave empty to auto-detect."
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "voicetyper",
+          "title": "Persian Voice Typer",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "voicetyper": [
+        {
+          "type": "webview",
+          "id": "voicetyper.panel",
+          "name": "Dictation"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "voicetyper.deactivate",
+          "when": "view == voicetyper.panel && voicetyper.enabled",
+          "group": "navigation"
+        },
+        {
+          "command": "voicetyper.activate",
+          "when": "view == voicetyper.panel && !voicetyper.enabled",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "voicetyper.activate",
+          "when": "!voicetyper.enabled"
+        },
+        {
+          "command": "voicetyper.deactivate",
+          "when": "voicetyper.enabled"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "package": "vsce package --target win32-x64",
+    "publish": "vsce publish --target win32-x64"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0"
+  }
+}

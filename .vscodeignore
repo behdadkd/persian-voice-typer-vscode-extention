@@ -1,0 +1,25 @@
+# Only the extension itself goes into the package.
+.github/**
+.vscode/**
+.editorconfig
+.gitattributes
+.gitignore
+eslint.config.js
+*.vsix
+CONTRIBUTING.md
+DEVELOPMENT.md
+
+node_modules/@types/**
+node_modules/@vscode/**
+node_modules/@eslint/**
+node_modules/eslint*/**
+node_modules/koffi/doc/**
+node_modules/koffi/lib/**
+node_modules/**/*.cc
+node_modules/**/*.hh
+node_modules/**/*.inc
+node_modules/**/*.h
+node_modules/**/CMakeLists.txt
+node_modules/**/*.lib
+node_modules/**/*.md
+!node_modules/**/LICENSE*

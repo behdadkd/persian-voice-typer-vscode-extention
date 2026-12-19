@@ -1,0 +1,52 @@
+name: Bug report
+description: Something doesn't work as expected.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: vscode
+    attributes:
+      label: VS Code version
+      description: Help → About.
+    validations:
+      required: true
+  - type: dropdown
+    id: processor
+    attributes:
+      label: Processor setting
+      options:
+        - Auto
+        - A specific GPU
+        - Integrated GPU
+        - CPU
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card
+      description: Shown in the panel's status line, for example "NVIDIA GeForce RTX 4060".
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      placeholder: Q4_K_M
+  - type: textarea
+    id: log
+    attributes:
+      label: Error message or log
+      description: The text from the panel or the error notification. Output panel → "Extension Host" may have more.
+      render: text

@@ -1,0 +1,81 @@
+# Publishes the extension to the Visual Studio Marketplace when a tag like v1.0.1 is pushed.
+# The tag must match "version" in package.json.
+#
+# Uses Marketplace Trusted Publishing (OIDC): no token is stored in the repository. The
+# publisher's Trusted Publishing policy must name this repository and this file (publish.yml).
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only build and check the package; do not publish'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    # Windows: the package bundles koffi's win32-x64 native binary, which npm only installs on Windows.
+    runs-on: windows-latest
+    permissions:
+      contents: write   # attach the .vsix to a GitHub release
+      id-token: write   # Trusted Publishing
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = '${{ github.ref_name }}'
+          if ($tag -ne "v$version") {
+            throw "Tag $tag does not match package.json version $version (expected v$version)."
+          }
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - name: Package
+        run: npm run package
+
+      - name: Check the package loads
+        run: |
+          $vsix = Get-ChildItem *.vsix | Select-Object -First 1
+          Expand-Archive $vsix.FullName -DestinationPath $env:RUNNER_TEMP/vsix
+          Push-Location $env:RUNNER_TEMP/vsix/extension
+          node -e "require('./src/ffi').load('user32.dll'); for (const m of ['hotkey','recorder','engine','keyboard','link']) require('./src/' + m); console.log('ok')"
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: '*.vsix'
+
+      - name: Publish to the Marketplace
+        if: startsWith(github.ref, 'refs/tags/') || inputs.dry_run == false
+        run: npx vsce publish --oidc --packagePath (Get-ChildItem *.vsix | Select-Object -First 1).FullName
+
+      - name: Attach to a GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $vsix = (Get-ChildItem *.vsix | Select-Object -First 1).FullName
+          gh release create '${{ github.ref_name }}' $vsix --title "Persian Voice Typer ${{ github.ref_name }}" --notes-file CHANGELOG.md --repo '${{ github.repository }}'

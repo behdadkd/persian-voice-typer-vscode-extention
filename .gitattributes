@@ -1,0 +1,6 @@
+# Text files are stored with LF in the repository.
+* text=auto eol=lf
+
+*.png binary
+*.woff2 binary
+*.vsix binary
