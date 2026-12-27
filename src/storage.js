@@ -3,7 +3,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const vscode = require('vscode');
-const { RUNTIME } = require('./models');
+const { RUNTIME, TINY_RUNTIME } = require('./models');
 const { download } = require('./download');
 
 const MB = 1e6;
@@ -18,6 +18,7 @@ class Storage {
     this.root = context.globalStorageUri.fsPath;
     this.modelsDir = path.join(this.root, 'models');
     this.runtimeDir = path.join(this.root, 'runtime', RUNTIME.version, RUNTIME.dir);
+    this.tinyDir = path.join(this.root, 'runtime', TINY_RUNTIME.version);
     adoptOldStorage(this.root);
     fs.mkdirSync(this.modelsDir, { recursive: true });
   }
@@ -56,6 +57,43 @@ class Storage {
     return this.runtimeDir;
   }
 
+  tinyFiles() {
+    return {
+      wasmPath: path.join(this.tinyDir, TINY_RUNTIME.wasm.file),
+      vadPath: path.join(this.tinyDir, TINY_RUNTIME.vad.file),
+    };
+  }
+
+  async ensureTinyRuntime() {
+    fs.mkdirSync(this.tinyDir, { recursive: true });
+    for (const item of [TINY_RUNTIME.wasm, TINY_RUNTIME.vad]) {
+      const dest = path.join(this.tinyDir, item.file);
+      if (!fs.existsSync(dest)) {
+        await this._download(item.file, `Downloading TinyASR engine (${fmtMB(item.size)})`, item, dest);
+      }
+    }
+    return this.tinyFiles();
+  }
+
+  /** The engine a model runs on, for the panel. */
+  runtimeState(model) {
+    if (model.engine !== 'tinyasr') {
+      return {
+        version: RUNTIME.version, size: RUNTIME.size, installed: this.hasRuntime(),
+        download: this.downloads.get('runtime') || null,
+      };
+    }
+    return {
+      version: TINY_RUNTIME.version, size: TINY_RUNTIME.size,
+      installed: Object.values(this.tinyFiles()).every((f) => fs.existsSync(f)),
+      download: this.downloads.get(TINY_RUNTIME.wasm.file) || this.downloads.get(TINY_RUNTIME.vad.file) || null,
+    };
+  }
+
+  async ensureRuntimeFor(model) {
+    return model.engine === 'tinyasr' ? this.ensureTinyRuntime() : this.ensureRuntime();
+  }
+
   async ensureModel(model) {
     const dest = this.modelPath(model);
     if (fs.existsSync(dest)) return dest;
@@ -89,12 +127,16 @@ class Storage {
       this._controllers.set(id, ctrl);
       this.downloads.set(id, { got: 0, total: item.size });
       this._emit();
+      let lastEmit = 0;
       const job = withProgress(title, ctrl, (onProgress) =>
         download(item.url, dest, {
           size: item.size, sha256: item.sha256, signal: ctrl.signal,
           onProgress: (got, total) => {
             onProgress(got, total);
             this.downloads.set(id, { got, total });
+            // Data arrives in many small chunks; redrawing every panel for each one is wasteful.
+            if (Date.now() - lastEmit < 250) return;
+            lastEmit = Date.now();
             this._emit();
           },
         }))

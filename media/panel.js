@@ -185,6 +185,7 @@
       } else {
         const parts = [fmt(m.size)];
         if (m.wer != null) parts.push(`${m.wer}% errors`);
+        if (m.note) parts.push(m.note);
         if (m.downloaded) parts.push('downloaded');
         else if (m.partial) parts.push('paused');
         body.append(el('div', 'm-meta' + (m.downloaded ? ' ready' : ''), parts.join(', ')));
@@ -225,7 +226,9 @@
     for (let n = 1; n <= s.maxThreads; n++) threads.push({ value: String(n), label: n === 1 ? '1 (single core)' : String(n) });
     setOptions($('cpuThreads'), threads);
     $('cpuThreads').value = String(Math.min(s.settings.cpuThreads, s.maxThreads));
-    $('threadsRow').hidden = s.settings.device !== 'cpu';
+    const cpuOnly = s.models.some((m) => m.active && m.cpuOnly);
+    $('deviceRow').hidden = cpuOnly;
+    $('threadsRow').hidden = s.settings.device !== 'cpu' && !cpuOnly;
 
     setOptions($('hotkey'), [...s.hotkeys.map((k) => ({ value: k.id, label: k.label })), { value: 'none', label: 'None (Ctrl+Alt+V only)' }]);
     $('hotkey').value = s.settings.hotkey;

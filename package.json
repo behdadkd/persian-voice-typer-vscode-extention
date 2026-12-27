@@ -2,7 +2,7 @@
   "name": "persian-voice-typer",
   "displayName": "Persian Voice Typer",
   "description": "Persian (Farsi) voice typing for VS Code. Hold Right Ctrl and speak; text is typed where your cursor is, including Copilot Chat. Runs locally on your GPU, nothing leaves your computer.",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "publisher": "behdadkd",
   "preview": true,
   "license": "MIT",
@@ -145,7 +145,9 @@
             "q6_k",
             "q8_0",
             "f16",
-            "ggml"
+            "ggml",
+            "tiny_fa",
+            "tiny_en_fa"
           ],
           "enumDescriptions": [
             "Q4_K_M, 536 MB. Smallest; recommended.",
@@ -153,7 +155,9 @@
             "Q6_K, 693 MB.",
             "Q8_0, 886 MB.",
             "F16, 1.6 GB. Full precision.",
-            "GGML F16, 1.6 GB. The whisper.cpp format of the same model."
+            "GGML F16, 1.6 GB. The whisper.cpp format of the same model.",
+            "TinyASR Persian, 36 MB. Runs on the CPU. Experimental.",
+            "TinyASR Persian + English, 30 MB. Runs on the CPU. Experimental."
           ],
           "markdownDescription": "Speech model. Downloaded on first use. Use **Persian Voice Typer: Select Model** to see sizes and accuracy."
         },
@@ -195,18 +199,6 @@
       ]
     },
     "menus": {
-      "view/title": [
-        {
-          "command": "voicetyper.deactivate",
-          "when": "view == voicetyper.panel && voicetyper.enabled",
-          "group": "navigation"
-        },
-        {
-          "command": "voicetyper.activate",
-          "when": "view == voicetyper.panel && !voicetyper.enabled",
-          "group": "navigation"
-        }
-      ],
       "commandPalette": [
         {
           "command": "voicetyper.activate",

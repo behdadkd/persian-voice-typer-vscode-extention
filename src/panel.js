@@ -122,7 +122,7 @@ class PanelProvider {
 <details class="block fold" id="settingsFold">
   <summary><h2>Settings</h2></summary>
   <div class="settings">
-    <label class="row">
+    <label class="row" id="deviceRow">
       <span class="row-label">Processor</span>
       <select id="device"></select>
     </label>

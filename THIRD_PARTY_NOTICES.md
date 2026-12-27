@@ -1,6 +1,6 @@
 # Third-party notices
 
-Persian Voice Typer is licensed under the [MIT License](LICENSE). It includes, or downloads on first use, the components below. All of them allow use, redistribution and commercial use; their conditions are attribution and keeping their license texts, which this file and the included license files do.
+Persian Voice Typer is licensed under the [MIT License](LICENSE). It includes, or downloads on first use, the components below. The included components, transcribe.cpp and the Whisper models allow use, redistribution and commercial use; their conditions are attribution and keeping their license texts, which this file and the included license files do. TinyASR, an optional download, is under the GPL-3.0.
 
 ## Included in the extension package
 
@@ -26,6 +26,14 @@ These are not part of the extension package. The extension downloads them from t
 | Silero VAD (part of transcribe.cpp) | — | MIT | © Silero Team | <https://github.com/snakers4/silero-vad> |
 
 The release archive includes all four license texts in its `licenses/` folder, which the extension keeps next to the engine.
+
+### TinyASR (only if you choose a TinyASR model)
+
+| Component | License | Source |
+| --- | --- | --- |
+| TinyASR engine (`tinyasr-mt-relaxed.wasm`, unmodified) | GPL-3.0 | <https://github.com/dkaraush/tinyasr> |
+| TinyASR models `fa` and `en-fa` (unmodified) | GPL-3.0 | <https://huggingface.co/TelegramMessenger/TinyASR> |
+| Silero VAD | MIT, © Silero Team | <https://github.com/snakers4/silero-vad> |
 
 ### Speech models
 

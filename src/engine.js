@@ -13,7 +13,7 @@ const DEVICE_TYPES = ['cpu', 'gpu', 'igpu', 'accel'];
 
 let api;
 
-function load(runtimeDir) {
+function load(runtimeDir, backendDir = runtimeDir) {
   if (api) return api;
   const lib = koffi.load(path.join(runtimeDir, 'transcribe.dll'));
   const RunParams = koffi.struct('vt_run_params', {
@@ -69,7 +69,7 @@ function load(runtimeDir) {
     api = undefined;
     throw new Error('transcribe.cpp version does not match this extension.');
   }
-  const st = api.initBackends(runtimeDir);
+  const st = api.initBackends(backendDir);
   if (st !== 0) throw new Error('transcribe.cpp: ' + api.statusString(st));
   return api;
 }
@@ -107,9 +107,10 @@ class Engine {
   /**
    * device: 'auto' (best GPU, else CPU), 'cpu', or a device id from listDevices().
    * threads: CPU threads; 0 lets the engine choose.
+   * backendDir: folder to load compute backends from, if not runtimeDir.
    */
-  static async open(runtimeDir, modelPath, { device = 'auto', threads = 0 } = {}) {
-    const a = load(runtimeDir);
+  static async open(runtimeDir, modelPath, { device = 'auto', threads = 0, backendDir } = {}) {
+    const a = load(runtimeDir, backendDir);
     const lp = {};
     a.loadParamsInit(lp);
     if (device === 'cpu') {

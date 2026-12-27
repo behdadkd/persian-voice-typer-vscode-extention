@@ -77,7 +77,7 @@ Open **Settings** in the panel, or search for "Persian Voice Typer" in VS Code s
 
 ## Models
 
-All the models are the same Persian Whisper model, stored at different sizes. Smaller ones download faster and use less memory; accuracy is almost the same.
+The Whisper models are all the same Persian model, stored at different sizes. Smaller ones download faster and use less memory; accuracy is almost the same.
 
 | Model | Size | Word error rate |
 | --- | --- | --- |
@@ -87,6 +87,10 @@ All the models are the same Persian Whisper model, stored at different sizes. Sm
 | Q8_0 | 886 MB | 12.5% |
 | F16 | 1.6 GB | 12.5% |
 | GGML F16 | 1.6 GB | – |
+| TinyASR Persian (experimental) | 36 MB | – |
+| TinyASR Persian + English (experimental) | 30 MB | – |
+
+The TinyASR models are a different, much smaller model that always runs on the processor, so the **Processor** setting doesn't apply. **CPU threads** does; Automatic uses 4. TinyASR Persian always writes Persian; the Persian + English model follows the **Language** setting.
 
 Word error rates are from the [model card](https://huggingface.co/givia/whisper-large-v3-turbo-persian-gguf). Downloads can be paused and resume where they stopped. Choose or delete a model in the panel under **Model**.
 
@@ -121,6 +125,7 @@ Persian Voice Typer is built on the work of others:
 
 - **Speech model:** [whisper-large-v3-turbo-persian](https://huggingface.co/givia/whisper-large-v3-turbo-persian) by givia, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A fine-tune of [OpenAI Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) (MIT), trained on [FLEURS](https://huggingface.co/datasets/google/fleurs), [YODAS2](https://huggingface.co/datasets/espnet/yodas2), Creative Commons YouTube videos and other openly licensed Persian speech.
 - **Speech engine:** [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (MIT), built on [ggml](https://github.com/ggml-org/ggml) (MIT).
+- **Small models and their engine:** [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) ([source](https://github.com/dkaraush/tinyasr), GPL-3.0), with [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
 - **Native calls from Node.js:** [koffi](https://koffi.dev) (MIT).
 - **Persian font in the panel:** [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (SIL Open Font License 1.1).
 

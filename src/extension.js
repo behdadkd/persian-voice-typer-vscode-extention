@@ -1,10 +1,11 @@
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
-const { MODELS, RUNTIME, getModel } = require('./models');
+const { MODELS, getModel } = require('./models');
 const { Storage, fmtMB } = require('./storage');
 const os = require('os');
-const { Engine, listDevices } = require('./engine');
+const { EngineClient, probeDevices } = require('./engineClient');
+const { TinyEngine } = require('./tinyasr');
 const { PanelProvider } = require('./panel');
 const recorder = require('./recorder');
 const hotkey = require('./hotkey');
@@ -13,6 +14,7 @@ const { Link } = require('./link');
 
 const HISTORY_KEY = 'voicetyper.history';
 const HISTORY_MAX = 20;
+const DEVICES_KEY = 'voicetyper.devices';
 // Peak level of a silent mic on the dev machine was ~0.003; speech is typically above 0.05.
 const SILENCE_PEAK = 0.01;
 // Hold mode: shorter presses are treated as a normal key tap and discarded.
@@ -28,6 +30,7 @@ let statusItem;
 let engine;
 let engineModelId;
 let loading;
+let hotkeyId = 'none'; // read 50 times a second, so kept out of the settings API
 // idle | loading | recording | transcribing | error
 let phase = 'idle';
 let lastError = '';
@@ -65,7 +68,10 @@ function activate(ctx) {
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (isHost && ['model', 'device', 'cpuThreads'].some((k) => e.affectsConfiguration(`voicetyper.${k}`))) unloadEngine();
       if (e.affectsConfiguration('voicetyper.enabled')) applyEnabled();
-      if (e.affectsConfiguration('voicetyper')) refresh();
+      if (e.affectsConfiguration('voicetyper')) {
+        updateHotkey();
+        refresh();
+      }
     }),
     { dispose: () => { stopStreaming(); if (phase === 'recording') recorder.cancel(); unloadEngine(); } },
   );
@@ -98,7 +104,8 @@ function becomeHost() {
   isHost = true;
   hostState = null;
   keyboard.warmUp();
-  hotkeyWatch = hotkey.watch(() => (isEnabled() ? config().get('hotkey') : 'none'), hotkeyHandler());
+  updateHotkey();
+  hotkeyWatch = hotkey.watch(() => hotkeyId, hotkeyHandler());
   context.subscriptions.push(hotkeyWatch);
   applyEnabled();
   refresh();
@@ -198,6 +205,10 @@ function notifyAll(text) {
 
 function broadcastState() {
   if (isHost && link) link.broadcast({ t: 'state', state: getState() });
+}
+
+function updateHotkey() {
+  hotkeyId = isEnabled() ? config().get('hotkey') : 'none';
 }
 
 const isEnabled = () => config().get('enabled') !== false;
@@ -327,18 +338,15 @@ function getState() {
       label: m.label,
       size: m.size,
       wer: m.wer,
+      note: m.note,
+      cpuOnly: m.engine === 'tinyasr',
       recommended: m.id === MODELS[0].id,
       active: m.id === active.id,
       downloaded: storage.hasModel(m),
       partial: storage.hasPartial(m),
       download: storage.downloads.get(m.id) || null,
     })),
-    runtime: {
-      version: RUNTIME.version,
-      size: RUNTIME.size,
-      installed: storage.hasRuntime(),
-      download: storage.downloads.get('runtime') || null,
-    },
+    runtime: storage.runtimeState(active),
     diskUsed: dirSize(storage.root),
     settings: localSettings(),
     windows: link?.windowCount || 1,
@@ -372,7 +380,7 @@ async function handleAction(msg) {
       return;
     case 'download':
       if (!model) return;
-      await storage.ensureRuntime();
+      await storage.ensureRuntimeFor(model);
       await storage.ensureModel(model);
       return refresh();
     case 'cancelDownload':
@@ -407,29 +415,34 @@ async function handleAction(msg) {
 function engineDeviceLabel() {
   if (!engine) return '';
   if (engine.deviceType !== 'cpu') return engine.device;
-  const n = config().get('cpuThreads') || 0;
+  const n = engine.threads || config().get('cpuThreads') || 0;
+  if (engine.threads) return `CPU, ${n} thread${n === 1 ? '' : 's'}`;
   return `${engine.device} (CPU, ${n ? `${n} thread${n === 1 ? '' : 's'}` : 'auto threads'})`;
 }
 
-// The device list needs the engine runtime; until it's downloaded only Auto and CPU are offered.
-let devicesCache;
+// Listing devices wakes the GPU driver, so the list is saved. It's only looked up when a Whisper model is
+// selected and there is no saved list, and updated whenever a model is loaded with GPU support.
+let probing = false;
 function deviceChoices() {
-  if (!devicesCache && storage.hasRuntime()) {
-    try {
-      devicesCache = listDevices(storage.runtimeDir);
-    } catch {
-      devicesCache = [];
-    }
+  const saved = context.globalState.get(DEVICES_KEY);
+  if (!saved && !probing && isHost && isEnabled() && currentModel().engine !== 'tinyasr' && storage.hasRuntime()) {
+    probing = true; // once per session, even if it fails
+    probeDevices(storage.runtimeDir).then(saveDevices).catch(() => {});
   }
-  if (devicesCache && !devicesCache.length && storage.hasRuntime() && engine) devicesCache = undefined;
-  const gpus = (devicesCache || []).filter((d) => d.type !== 'cpu');
-  const cpu = (devicesCache || []).find((d) => d.type === 'cpu');
+  const gpus = (saved || []).filter((d) => d.type !== 'cpu');
+  const cpu = (saved || []).find((d) => d.type === 'cpu');
   const gb = (b) => (b ? ` · ${Math.round(b / 1e9)} GB` : '');
   return [
     { id: 'auto', label: 'Auto (best GPU, else CPU)' },
     ...gpus.map((d) => ({ id: d.id, label: `${d.type === 'igpu' ? 'Integrated GPU' : 'GPU'}: ${d.name}${gb(d.memory)}` })),
     { id: 'cpu', label: `CPU${cpu ? `: ${cpu.name}` : ''}` },
   ];
+}
+
+async function saveDevices(devices) {
+  if (!devices?.length) return;
+  await context.globalState.update(DEVICES_KEY, devices);
+  refresh();
 }
 
 function unloadEngine() {
@@ -453,9 +466,14 @@ async function askInFocusedWindow(text, buttons) {
   return answers.find((a) => a !== undefined && a !== null);
 }
 
+// False after the engine's process or worker has died, so the next dictation loads it again.
+function engineReady() {
+  return !!engine && !engine.closed && engineModelId === currentModel().id;
+}
+
 async function ensureEngine() {
   const model = currentModel();
-  if (engine && engineModelId === model.id) return engine;
+  if (engineReady()) return engine;
   if (!storage.hasModel(model) && !storage.downloads.has(model.id)) {
     const verb = storage.hasPartial(model) ? 'Resume download' : 'Download';
     const pick = await askInFocusedWindow(
@@ -464,23 +482,32 @@ async function ensureEngine() {
     if (pick !== verb) return undefined;
   }
   if (!loading) {
-    loading = (async () => {
+    const job = (async () => {
       setPhase('loading');
       try {
-        const runtimeDir = await storage.ensureRuntime();
+        const runtime = await storage.ensureRuntimeFor(model);
         const modelPath = await storage.ensureModel(model);
-        const e = await Engine.open(runtimeDir, modelPath, {
-          device: config().get('device') || 'auto',
-          threads: config().get('cpuThreads') || 0,
-        });
+        const e = model.engine === 'tinyasr'
+          ? await TinyEngine.open({ ...runtime, modelPath }, model.languages, { threads: config().get('cpuThreads') || 0 })
+          : await EngineClient.open(runtime, modelPath, {
+            device: config().get('device') || 'auto',
+            threads: config().get('cpuThreads') || 0,
+          });
+        // Turned off, or another model or processor chosen, while this one was loading.
+        if (loading !== job) {
+          e.dispose();
+          return undefined;
+        }
         unloadEngine();
         engine = e;
         engineModelId = model.id;
+        if (e.devices) saveDevices(e.devices);
         return e;
       } finally {
-        if (phase === 'loading') setPhase('idle');
+        if (phase === 'loading' && (!loading || loading === job)) setPhase('idle');
       }
-    })().finally(() => { loading = undefined; });
+    })().finally(() => { if (loading === job) loading = undefined; });
+    loading = job;
   }
   return loading;
 }
@@ -661,7 +688,7 @@ function hotkeyHandler() {
     press() {
       if (!keyboard.vscodeIsForeground()) return;
       // Loading (and the download prompt) waits for a deliberate hold; see release().
-      if (!engine || engineModelId !== currentModel().id) return;
+      if (!engineReady()) return;
       starting = startRecording().catch((e) => { run(() => { throw e; }); return false; });
     },
     combo() {

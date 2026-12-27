@@ -11,7 +11,9 @@ How Persian Voice Typer is built and why. The user guide is [README.md](README.m
 | `src/models.js` | Model list and engine release, with pinned URLs, sizes and SHA-256. |
 | `src/download.js` | Resumable download (`.part` file + HTTP Range), retries, checksum check. |
 | `src/storage.js` | Download locations, progress notifications, extracting the engine. |
-| `src/engine.js` | Calls `transcribe.dll` through [koffi](https://koffi.dev) (FFI). Runs on a worker thread so the editor doesn't freeze. |
+| `src/engine.js` | Calls `transcribe.dll` through [koffi](https://koffi.dev) (FFI). Only loaded inside `src/engineProcess.js`. |
+| `src/engineClient.js` | Starts `src/engineProcess.js`, a child process that exists only while a Whisper model is loaded, because the GPU driver can't be fully released from a running process. With the CPU selected, the GPU backend isn't loaded at all. |
+| `src/tinyasr.js` | TinyASR models: same interface as `engine.js`, but runs `tinyasr-mt-relaxed.wasm` in a Node worker (`src/tinyasrWorker.js`), with one more worker per extra CPU thread (`src/tinyasrHelper.js`). A job that gets no answer times out and closes the engine. |
 | `src/hotkey.js` | Single-key hotkey. VS Code keybindings can't bind a modifier alone, so it polls `GetAsyncKeyState` every 20 ms. |
 | `src/keyboard.js` | Sends Ctrl+V (with left Ctrl, so a Right Ctrl hotkey ignores it) and Backspace, and checks whether a window of this VS Code instance is in front: the foreground window's process must be an ancestor of the extension host (read once with a Toolhelp snapshot). `vscode.window.state.focused` is not used for this: it often reads false while the window is in front, which used to drop dictations. |
 | `src/link.js` | Picks one host window among all open windows (named pipe, first to listen wins) and carries state and actions between them. |
@@ -21,7 +23,7 @@ How Persian Voice Typer is built and why. The user guide is [README.md](README.m
 Notes:
 
 - Recordings whose peak level is below 0.01 are skipped, because Whisper invents text for silence.
-- koffi's default async stack (128 KB) is too small for `transcribe_open` and crashes the extension host. `ffi.js` raises it to 16 MB; koffi only accepts this before the first library is loaded, so all modules get koffi from `ffi.js`.
+- koffi's default async stack (128 KB) is too small for `transcribe_open` and crashes the process. `ffi.js` raises it to 16 MB; koffi only accepts this before the first library is loaded, so all modules get koffi from `ffi.js`.
 - `engine.js` checks the struct sizes against `transcribe_abi_struct_size()`. If you change the engine version in `models.js`, check the structs in `transcribe.h`.
 - Whisper.cpp itself can't load these GGUF files (`bad magic`); transcribe.cpp loads both GGUF and the GGML `.bin`.
 
